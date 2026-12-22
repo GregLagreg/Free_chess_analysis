@@ -55,8 +55,8 @@ export async function loadArchive(url, username) {
         white: { name: g.white.username, rating: g.white.rating },
         black: { name: g.black.username, rating: g.black.rating },
         timeClass: g.time_class, timeControl: g.time_control, end: g.end_time * 1000,
-        accuracies: g.accuracies || null, fen: g.fen || '', moves: +(g.fen || '').split(' ')[5] || null,
-        opening: decodeURIComponent((g.eco || '').split('/').pop() || '').replace(/-/g, ' ').replace(/ \d+\..*$/, ''),
+        accuracies: g.accuracies || null, fen: g.fen || '', moves: +[...g.pgn.matchAll(/(?:^|[\s}])(\d+)\.+\s/g)].at(-1)?.[1] || null,
+        opening: /\/undefined$/i.test(g.eco || '') ? '' : decodeURIComponent((g.eco || '').split('/').pop() || '').replace(/-/g, ' ').replace(/ \d+\..*$/, ''),
       };
     })
     .reverse();
