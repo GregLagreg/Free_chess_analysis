@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analyse d'échecs</title>
+<link rel="icon" href="pieces/wN.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <section class="intro">
+    <h1>Analyse tes parties d'échecs</h1>
+    <p>Entre ton pseudo chess.com, choisis une partie, et Stockfish la passe en revue coup par coup.</p>
+    <form id="userForm">
+      <label for="user">Pseudo chess.com</label>
+      <div class="row"><input id="user" autocomplete="off" autocapitalize="none" spellcheck="false" required><button class="primary">Voir mes parties</button></div>
+    </form>
+    <details id="pgnBox">
+      <summary>Coller un PGN à la place</summary>
+      <form id="pgnForm">
+        <label for="pgn">Texte de la partie (PGN)</label>
+        <textarea id="pgn" rows="7" spellcheck="false" required></textarea>
+        <button>Ouvrir cette partie</button>
+      </form>
+    </details>
+    <p id="homeMsg" class="msg" role="status"></p>
+  </section>
+  <section id="gamesBox" hidden>
+    <header class="bar"><h2 id="gamesTitle"></h2>
+      <label>Cadence <select id="tc"><option value="">Toutes</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option><option value="rapid">Rapide</option><option value="daily">Différé</option></select></label>
+      <label>Résultat <select id="res"><option value="">Tous</option><option value="win">Victoires</option><option value="loss">Défaites</option><option value="draw">Nulles</option></select></label>
+    </header>
+    <ul id="games"></ul>
+    <button id="more">Charger le mois précédent</button>
+  </section>
+</main>
+
+<main id="review" hidden>
+  <div class="left">
+    <div class="player" id="pTop"></div>
+    <div class="play"><div id="bar" role="img"><div id="barFill"></div><span id="barTxt"></span></div><div id="board"></div></div>
+    <div class="player" id="pBot"></div>
+  </div>
+  <aside>
+    <div class="top">
+      <button id="back">← Mes parties</button>
+      <label class="set">Moteur <select id="engine"></select></label>
+      <label class="set">Analyse <select id="depth"><option value="12">Rapide</option><option value="16">Standard</option><option value="20">Approfondie</option></select></label>
+    </div>
+    <div id="progress" hidden><p id="progTxt"></p><progress id="prog" max="1" value="0"></progress></div>
+    <p id="err" class="msg bad" role="alert" hidden></p>
+    <button id="start" class="primary big">Analyser la partie</button>
+    <div id="coach" aria-live="polite" hidden></div>
+    <div id="graphBox" hidden><svg id="graph" role="img" aria-label="Évolution de l'avantage, clique pour aller à un coup"></svg></div>
+    <div class="tabs" role="tablist"><button role="tab" id="tabSum" aria-controls="sum">Bilan</button><button role="tab" id="tabMoves" aria-controls="moves">Coups</button></div>
+    <div id="sum" role="tabpanel" aria-labelledby="tabSum"></div>
+    <div id="moves" role="tabpanel" aria-labelledby="tabMoves">
+      <div id="live"><label class="sw"><input type="checkbox" id="liveOn"> Analyse en direct</label><span id="liveDepth"></span><ol id="lines"></ol></div>
+      <div id="varBox" hidden></div>
+      <div id="list"></div>
+    </div>
+    <nav>
+      <button id="nFirst" aria-label="Début">⏮</button><button id="nPrev" aria-label="Coup précédent">◀</button><button id="nNext" aria-label="Coup suivant">▶</button><button id="nLast" aria-label="Fin">⏭</button>
+      <button id="nFlip">Retourner</button><button id="nPgn">Copier le PGN</button>
+    </nav>
+  </aside>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
