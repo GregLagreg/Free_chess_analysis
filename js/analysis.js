@@ -54,7 +54,17 @@ export function parseGame(pgn) {
     captured: m.captured, promotion: m.promotion, before: m.before, after: m.after,
     clock: /\[%clk ([\d:.]+)\]/.exec(comments.get(m.after) || '')?.[1] ?? null,
   }));
-  return { headers: c.getHeaders(), start, plies, drawByRule: c.isThreefoldRepetition() || c.isDrawByFiftyMoves() };
+  const headers = c.getHeaders();
+  const [base, inc] = (/^(\d+)(?:\+(\d+(?:\.\d+)?))?$/.exec(headers.TimeControl || '') || []).slice(1).map(x => +(x || 0));
+  const sec = t => t.split(':').reduce((a, x) => a * 60 + +x, 0);
+  const left = { w: base, b: base };
+  for (const p of plies) {
+    if (!p.clock) continue;
+    const t = sec(p.clock);
+    if (left[p.color] !== undefined) p.spent = Math.max(0, left[p.color] - t + (inc || 0));
+    left[p.color] = t;
+  }
+  return { headers, start, plies, drawByRule: c.isThreefoldRepetition() || c.isDrawByFiftyMoves() };
 }
 
 // Ce que `side` gagne au mieux en capturant sur `sq` (échanges complets, rayons X compris).
@@ -91,6 +101,14 @@ export function isSacrifice(ply) {
   return false;
 }
 
+// Pièces prises et avantage matériel, pour l'affichage à côté des joueurs.
+export function captured(fen) {
+  const full = { p: 8, n: 2, b: 2, r: 2, q: 1 }, n = {};
+  for (const ch of fen.split(' ')[0]) n[ch] = (n[ch] || 0) + 1;
+  const lost = up => Object.keys(full).flatMap(t => Array(Math.max(0, full[t] - (n[up ? t.toUpperCase() : t] || 0))).fill(t));
+  return { w: lost(false), b: lost(true), diff: materialBalance(fen, 'w') };
+}
+
 export function materialBalance(fen, color) {
   let t = 0;
   for (const ch of fen.split(' ')[0]) {
@@ -118,11 +136,25 @@ export async function evaluateGame(game, engines, opts) {
         if (!lines.length) throw new Error("Stockfish n'a pas répondu pour une position. Relance l'analyse.");
         evals[i] = lines.map(l => ({ ...l, pv: l.pv.slice(0, 12) }));
       }
-      opts.onProgress(++done, n + 1);
+      opts.onProgress(++done, n + 1, evals);
     }
   };
   await Promise.all(engines.map(work));
   return opts.cancelled() ? null : evals;
+}
+
+// Si la position suivante montre que le coup joué valait mieux que le « meilleur » trouvé,
+// c'est que la recherche s'était arrêtée trop tôt : on corrige en remontant la partie.
+export function refine(game, evals) {
+  for (let i = game.plies.length - 1; i >= 0; i--) {
+    const { color: c, uci } = game.plies[i], best = evals[i][0], next = evals[i + 1][0];
+    if (winFor(next.score, c) <= winFor(best.score, c) + 0.02) continue;
+    const s = next.score, up = c === 'w' ? 1 : -1;
+    const score = s.end === 0.5 ? { cp: 0 } : s.end !== undefined ? { mate: up } : s.mate !== undefined ? { mate: s.mate + up } : { ...s };
+    const others = evals[i].filter(l => l.pv[0] !== uci).slice(0, 1);
+    evals[i] = [{ depth: best.depth, score, pv: [uci, ...next.pv].slice(0, 12) }, ...others];
+  }
+  return evals;
 }
 
 export function classify(game, evals, book) {
@@ -177,11 +209,13 @@ export function accuracies(game, evals, moves) {
     return Math.max(0.5, Math.min(12, std(wins.slice(s, Math.max(s + size, i + 2)))));
   });
   const phases = phaseOf(game);
+  // [indulgente, Lichess, sévère] : dans cet ordre, le score ne peut que baisser.
   const calc = idx => {
     if (!idx.length) return null;
-    let sw = 0, s = 0, h = 0;
-    for (const i of idx) { sw += weights[i]; s += weights[i] * moves[i].accuracy; h += 1 / Math.max(1, moves[i].accuracy); }
-    return (s / sw + idx.length / h) / 2;
+    let sw = 0, s = 0, h = 0, m = 0;
+    for (const i of idx) { sw += weights[i]; s += weights[i] * moves[i].accuracy; h += 1 / Math.max(1, moves[i].accuracy); m += moves[i].accuracy; }
+    const mean = m / idx.length, weighted = s / sw, harmonic = idx.length / h;
+    return [Math.max(mean, weighted), (weighted + harmonic) / 2, Math.min(weighted, harmonic)];
   };
   const res = {};
   for (const c of ['w', 'b']) {

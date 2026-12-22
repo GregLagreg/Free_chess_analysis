@@ -3,34 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Analyse gratuite de tes parties chess.com avec Stockfish : précision, coups brillants, gaffes et moments clés.">
+<meta name="theme-color" content="#19141f">
 <title>Analyse d'échecs</title>
-<link rel="icon" href="pieces/wN.svg" type="image/svg+xml">
+<link rel="icon" href="pieces/cburnett/wN.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/familjen.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<nav id="rail" aria-label="Menu">
+  <button id="rHome"><i data-i="home"></i><span>Parties</span></button>
+  <button id="rPaste"><i data-i="paste"></i><span>Importer</span></button>
+  <button id="rSound" aria-pressed="true"><i data-i="sound"></i><span>Son</span></button>
+  <button id="rSet"><i data-i="gear"></i><span>Réglages</span></button>
+</nav>
+
 <main id="home">
-  <section class="intro">
-    <h1>Analyse tes parties d'échecs</h1>
+  <header class="hero" id="hero">
+    <h1>Comprends chacune de tes parties</h1>
     <p>Entre ton pseudo chess.com, choisis une partie, et Stockfish la passe en revue coup par coup.</p>
-    <form id="userForm">
-      <label for="user">Pseudo chess.com</label>
-      <div class="row"><input id="user" autocomplete="off" autocapitalize="none" spellcheck="false" required><button class="primary">Voir mes parties</button></div>
-    </form>
-    <details id="pgnBox">
-      <summary>Coller un PGN à la place</summary>
-      <form id="pgnForm">
-        <label for="pgn">Texte de la partie (PGN)</label>
-        <textarea id="pgn" rows="7" spellcheck="false" required></textarea>
-        <button>Ouvrir cette partie</button>
-      </form>
-    </details>
-    <p id="homeMsg" class="msg" role="status"></p>
-  </section>
+  </header>
+  <form id="userForm"><label for="user" class="vh">Pseudo chess.com</label><i data-i="search"></i><input id="user" placeholder="Pseudo chess.com" autocomplete="off" autocapitalize="none" spellcheck="false" required><button class="primary">Voir les parties</button></form>
+  <div id="demo" aria-hidden="true"><div id="demoBoard" class="board"></div></div>
+  <p id="homeMsg" class="msg" role="status"></p>
+  <section id="profile" hidden></section>
   <section id="gamesBox" hidden>
-    <header class="bar"><h2 id="gamesTitle"></h2>
-      <label>Cadence <select id="tc"><option value="">Toutes</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option><option value="rapid">Rapide</option><option value="daily">Différé</option></select></label>
-      <label>Résultat <select id="res"><option value="">Tous</option><option value="win">Victoires</option><option value="loss">Défaites</option><option value="draw">Nulles</option></select></label>
-    </header>
+    <div class="filters">
+      <div class="seg" id="fTc" role="group" aria-label="Cadence"></div>
+      <div class="seg" id="fRes" role="group" aria-label="Résultat"></div>
+      <label class="tick"><input type="checkbox" class="sw" id="fDone"> Analysées seulement</label>
+    </div>
+    <div class="cols" aria-hidden="true"><span></span><span>Joueurs</span><span>Précision</span><span>Mes coups</span><span>Coups</span><span>Date</span></div>
     <ul id="games"></ul>
     <button id="more">Charger le mois précédent</button>
   </section>
@@ -39,33 +42,31 @@
 <main id="review" hidden>
   <div class="left">
     <div class="player" id="pTop"></div>
-    <div class="play"><div id="bar" role="img"><div id="barFill"></div><span id="barTxt"></span></div><div id="board"></div></div>
+    <div class="play"><div id="bar" role="img"><div id="barFill"></div><span id="barTxt"></span></div>
+      <div class="frame"><div id="board" class="board"></div><button id="grip" aria-label="Taille du plateau : glisser, ou flèches du clavier" title="Glisse pour changer la taille, double-clic pour la taille automatique"></button></div></div>
     <div class="player" id="pBot"></div>
   </div>
   <aside>
-    <div class="top">
-      <button id="back">← Mes parties</button>
-      <label class="set">Moteur <select id="engine"></select></label>
-      <label class="set">Analyse <select id="depth"><option value="12">Rapide</option><option value="16">Standard</option><option value="20">Approfondie</option></select></label>
+    <div class="head"><button class="ib" id="back" aria-label="Retour aux parties"><i data-i="back"></i></button><h2 id="title"></h2>
+      <button class="ib" id="nFlip" aria-label="Retourner le plateau" title="Retourner (F)"><i data-i="flip"></i></button><button class="ib" id="nShare" aria-label="Partager" title="Partager"><i data-i="share"></i></button></div>
+    <div class="tabs" role="tablist" id="tabs"><button role="tab" data-m="sum">Bilan</button><button role="tab" data-m="rev">Revue</button><button role="tab" data-m="ana">Analyse</button><span></span></div>
+    <div id="coach" aria-live="polite"></div>
+    <div id="graphBox"><svg id="graph" role="img" aria-label="Évolution de l'avantage. Clique pour aller à un coup."></svg><div id="tip" hidden></div></div>
+    <div id="scroll">
+      <div id="sum"></div>
+      <div id="moves"><div id="live"><label class="tick"><input type="checkbox" class="sw" id="liveOn" checked> Stockfish en direct</label><span id="liveDepth"></span></div><ol id="lines"></ol><div id="varBox" hidden></div><div id="list"></div></div>
     </div>
-    <div id="progress" hidden><p id="progTxt"></p><progress id="prog" max="1" value="0"></progress></div>
-    <p id="err" class="msg bad" role="alert" hidden></p>
-    <button id="start" class="primary big">Analyser la partie</button>
-    <div id="coach" aria-live="polite" hidden></div>
-    <div id="graphBox" hidden><svg id="graph" role="img" aria-label="Évolution de l'avantage, clique pour aller à un coup"></svg></div>
-    <div class="tabs" role="tablist"><button role="tab" id="tabSum" aria-controls="sum">Bilan</button><button role="tab" id="tabMoves" aria-controls="moves">Coups</button></div>
-    <div id="sum" role="tabpanel" aria-labelledby="tabSum"></div>
-    <div id="moves" role="tabpanel" aria-labelledby="tabMoves">
-      <div id="live"><label class="sw"><input type="checkbox" id="liveOn"> Analyse en direct</label><span id="liveDepth"></span><ol id="lines"></ol></div>
-      <div id="varBox" hidden></div>
-      <div id="list"></div>
-    </div>
-    <nav>
-      <button id="nFirst" aria-label="Début">⏮</button><button id="nPrev" aria-label="Coup précédent">◀</button><button id="nNext" aria-label="Coup suivant">▶</button><button id="nLast" aria-label="Fin">⏭</button>
-      <button id="nFlip">Retourner</button><button id="nPgn">Copier le PGN</button>
-    </nav>
+    <button id="cta" class="primary big"></button>
+    <div class="ctl"><button id="nFirst" aria-label="Début"><i data-i="first"></i></button><button id="nPrev" aria-label="Coup précédent"><i data-i="back"></i></button><button id="nPlay" aria-label="Lecture automatique" title="Lecture (Espace)"><i data-i="play"></i></button><button id="nNext" aria-label="Coup suivant"><i data-i="next"></i></button><button id="nLast" aria-label="Fin"><i data-i="last"></i></button></div>
   </aside>
 </main>
+
+<dialog id="dSet" aria-labelledby="hSet"><div class="dh"><h2 id="hSet">Réglages</h2><button class="ib" data-close aria-label="Fermer"><i data-i="close"></i></button></div><div id="setBody"></div></dialog>
+<dialog id="dPgn" aria-labelledby="hPgn"><div class="dh"><h2 id="hPgn">Importer une partie</h2><button class="ib" data-close aria-label="Fermer"><i data-i="close"></i></button></div>
+  <form id="pgnForm"><label for="pgn">Colle le PGN de la partie, de n'importe quel site</label><textarea id="pgn" rows="9" spellcheck="false" required></textarea><p id="pgnMsg" class="msg bad" role="alert"></p><button class="primary big">Ouvrir la partie</button></form></dialog>
+<dialog id="dShare" aria-labelledby="hShare"><div class="dh"><h2 id="hShare">Partager</h2><button class="ib" data-close aria-label="Fermer"><i data-i="close"></i></button></div>
+  <div class="menu"><button data-s="pgn">Copier le PGN annoté</button><button data-s="file">Télécharger le PGN annoté</button><button data-s="fen">Copier la position (FEN)</button><a id="ccLink" target="_blank" rel="noopener">Voir la partie sur chess.com</a></div></dialog>
+<div id="toast" role="status"></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

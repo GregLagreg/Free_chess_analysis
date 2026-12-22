@@ -18,6 +18,16 @@ function get(url) {
   return p;
 }
 
+const known = new Map();
+export function profile(username) {
+  const k = username.trim().toLowerCase();
+  if (!known.has(k)) known.set(k, get(API + encodeURIComponent(k)).then(d => ({ name: d.url?.split('/').pop() || username, avatar: d.avatar || null })).catch(() => { known.delete(k); return null; }));
+  return known.get(k);
+}
+export const stats = username => get(API + encodeURIComponent(username.trim().toLowerCase()) + '/stats').then(d => ({
+  bullet: d.chess_bullet?.last?.rating, blitz: d.chess_blitz?.last?.rating, rapid: d.chess_rapid?.last?.rating, daily: d.chess_daily?.last?.rating,
+}));
+
 const DRAWS = new Set(['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient']);
 const REASONS = {
   checkmated: 'par mat', resigned: 'par abandon', timeout: 'au temps', abandoned: 'partie quittée',
@@ -45,7 +55,8 @@ export async function loadArchive(url, username) {
         white: { name: g.white.username, rating: g.white.rating },
         black: { name: g.black.username, rating: g.black.rating },
         timeClass: g.time_class, timeControl: g.time_control, end: g.end_time * 1000,
-        accuracies: g.accuracies || null,
+        accuracies: g.accuracies || null, fen: g.fen || '', moves: +(g.fen || '').split(' ')[5] || null,
+        opening: decodeURIComponent((g.eco || '').split('/').pop() || '').replace(/-/g, ' ').replace(/ \d+\..*$/, ''),
       };
     })
     .reverse();
